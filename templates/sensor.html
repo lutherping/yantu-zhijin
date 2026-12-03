@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>环境数据监测</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="../static/js/jquery.js"></script>
+    <link rel="stylesheet" href="../static/css/comon0.css">
+    <link rel="stylesheet" href="../static/css/index1.css">
+    <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
+    <style>
+        /* 基础样式 */
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow-x: hidden;
+            overflow-y: auto;
+        }
+
+        body {
+            background: var(--deep-space);
+        }
+
+        /* 页面标题 */
+        .header {
+            height: .8rem;
+            background: linear-gradient(to right, rgba(0,0,0,0.5), rgba(30,136,229,0.3), rgba(0,0,0,0.5));
+            border-bottom: 1px solid var(--tech-blue);
+            position: relative;
+            z-index: 100;
+            margin-bottom: .1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .page-title {
+            color: #fff;
+            text-align: center;
+            font-size: .32rem;
+            line-height: .8rem;
+            text-shadow: 0 0 10px rgba(30,136,229,0.8);
+            margin: 0;
+            letter-spacing: 2px;
+        }
+
+        .page-subtitle {
+            text-align: center;
+            color: rgba(255,255,255,.8);
+            font-size: .18rem;
+            padding: .1rem 0;
+            margin: .1rem 0;
+            letter-spacing: 1px;
+        }
+
+        /* 返回按钮 */
+        .back-button {
+            position: absolute;
+            top: 50%;
+            left: 20px;
+            transform: translateY(-50%);
+            background: rgba(1, 22, 64, 0.7);
+            border: 1px solid #1E88E5;
+            color: #1E88E5;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            font-size: 14px;
+            z-index: 1000;
+            text-decoration: none;
+            transition: all 0.3s;
+        }
+
+        .back-button:hover {
+            background: rgba(30, 136, 229, 0.2);
+            border-color: #1E88E5;
+        }
+
+        .back-button i {
+            margin-right: 5px;
+        }
+
+        .back-button span {
+            color: #1E88E5;
+        }
+
+        /* 内容容器 */
+        .content-wrapper {
+            position: relative;
+            z-index: 2;
+            min-height: calc(100vh - 1.05rem);
+            padding: 0 .2rem .3rem .2rem;
+            overflow-y: auto;
+        }
+
+        .charts-container {
+            max-width: 19rem;
+            margin: 0 auto;
+            padding-top: .1rem;
+        }
+
+        /* 滚动条样式 */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.1);
+            border-radius: 2px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(30, 136, 229, 0.5);
+            border-radius: 2px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(30, 136, 229, 0.7);
+        }
+
+        html {
+            font-size: 100px;
+        }
+        @media screen and (max-width: 1920px) {
+            html {
+                font-size: 95px;
+            }
+        }
+        @media screen and (max-width: 1600px) {
+            html {
+                font-size: 85px;
+            }
+        }
+        @media screen and (max-width: 1400px) {
+            html {
+                font-size: 75px;
+            }
+        }
+        @media screen and (max-width: 1280px) {
+            html {
+                font-size: 65px;
+            }
+        }
+
+        .boxall {
+            border: 1px solid var(--tech-blue);
+            padding: 0 .2rem .4rem .15rem;
+            background: rgba(1, 19, 67, 0.8);
+            position: relative;
+            margin-bottom: .15rem;
+            z-index: 10;
+            box-shadow: 0 0 20px rgba(30,136,229,0.3);
+            border-radius: 5px;
+        }
+
+        .boxall:before,
+        .boxall:after {
+            position: absolute;
+            width: .1rem;
+            height: .1rem;
+            content: "";
+            border-top: 2px solid var(--tech-blue);
+            top: 0;
+        }
+
+        .boxall:before {
+            border-left: 2px solid var(--tech-blue);
+            left: 0;
+        }
+
+        .boxall:after {
+            border-right: 2px solid var(--tech-blue);
+            right: 0;
+        }
+
+        .chart-title {
+            font-size: .2rem;
+            color: #fff;
+            text-align: center;
+            line-height: .5rem;
+        }
+
+        .chart-info {
+            font-size: .16rem;
+            color: rgba(255,255,255,.7);
+            text-align: right;
+            padding: .1rem;
+        }
+
+        .chart-wrapper {
+            height: 3.5rem;
+            position: relative;
+            padding: .1rem;
+        }
+
+        /* 粒子效果容器 */
+        #particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            pointer-events: none;
+            background: var(--deep-space);
+        }
+    </style>
+</head>
+<body>
+    <!-- 粒子效果容器 -->
+    <div id="particles"></div>
+
+    <!-- 页面内容容器 -->
+    <div class="content-wrapper">
+        <!-- 页面头部 -->
+        <header class="header">
+            <h1 class="page-title">环境数据监测系统</h1>
+            <a href="/" class="back-button">
+                <span>← 返回首页</span>
+            </a>
+        </header>
+
+        <div class="page-subtitle">实时监测温度、湿度和烟雾浓度</div>
+
+        <!-- 图表容器 -->
+        <div class="charts-container">
+            <div class="boxall">
+                <div class="chart-header">
+                    <div class="chart-title">温度监测</div>
+                    <div class="chart-info">单位: °C</div>
+                </div>
+                <div class="chart-wrapper">
+                    <canvas id="temperatureChart"></canvas>
+                </div>
+            </div>
+
+            <div class="boxall">
+                <div class="chart-header">
+                    <div class="chart-title">湿度监测</div>
+                    <div class="chart-info">单位: %</div>
+                </div>
+                <div class="chart-wrapper">
+                    <canvas id="humidityChart"></canvas>
+                </div>
+            </div>
+
+            <div class="boxall">
+                <div class="chart-header">
+                    <div class="chart-title">烟雾浓度监测</div>
+                    <div class="chart-info">单位: ppm</div>
+                </div>
+                <div class="chart-wrapper">
+                    <canvas id="smokeChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 粒子效果配置 - 火焰样式
+        particlesJS("particles", {
+            particles: {
+                number: {
+                    value: 100,
+                    density: {
+                        enable: true,
+                        value_area: 800
+                    }
+                },
+                color: {
+                    value: ['#ff4e50', '#ff9b11', '#ffcd00']  // 火焰色系
+                },
+                shape: {
+                    type: "circle"
+                },
+                opacity: {
+                    value: 0.6,
+                    random: true,
+                    anim: {
+                        enable: true,
+                        speed: 1,
+                        opacity_min: 0.1,
+                        sync: false
+                    }
+                },
+                size: {
+                    value: 4,
+                    random: true,
+                    anim: {
+                        enable: true,
+                        speed: 4,
+                        size_min: 0.3,
+                        sync: false
+                    }
+                },
+                line_linked: {
+                    enable: false
+                },
+                move: {
+                    enable: true,
+                    speed: 3,
+                    direction: "top",
+                    random: true,
+                    straight: false,
+                    out_mode: "out",
+                    bounce: false,
+                    attract: {
+                        enable: false,
+                        rotateX: 600,
+                        rotateY: 1200
+                    }
+                }
+            },
+            interactivity: {
+                detect_on: "canvas",
+                events: {
+                    onhover: {
+                        enable: true,
+                        mode: "repulse"
+                    },
+                    onclick: {
+                        enable: true,
+                        mode: "push"
+                    },
+                    resize: true
+                },
+                modes: {
+                    repulse: {
+                        distance: 100,
+                        duration: 0.4
+                    },
+                    push: {
+                        particles_nb: 4
+                    }
+                }
+            },
+            retina_detect: true
+        });
+
+        // 图表配置和数据更新
+        let temperatureChart, humidityChart, smokeChart;
+
+        const chartOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    grid: {
+                        color: 'rgba(255, 255, 255, 0.1)'
+                    },
+                    ticks: {
+                        color: 'rgba(255, 255, 255, 0.7)'
+                    }
+                },
+                x: {
+                    grid: {
+                        color: 'rgba(255, 255, 255, 0.1)'
+                    },
+                    ticks: {
+                        color: 'rgba(255, 255, 255, 0.7)'
+                    }
+                }
+            },
+            plugins: {
+                legend: {
+                    display: false
+                }
+            }
+        };
+
+        function initCharts() {
+            const tempCtx = document.getElementById('temperatureChart').getContext('2d');
+            const humCtx = document.getElementById('humidityChart').getContext('2d');
+            const smokeCtx = document.getElementById('smokeChart').getContext('2d');
+
+            temperatureChart = new Chart(tempCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        data: [],
+                        borderColor: '#1E88E5',
+                        backgroundColor: 'rgba(30, 136, 229, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: chartOptions
+            });
+
+            humidityChart = new Chart(humCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        data: [],
+                        borderColor: '#00f0ff',
+                        backgroundColor: 'rgba(0, 240, 255, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: chartOptions
+            });
+
+            smokeChart = new Chart(smokeCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        data: [],
+                        borderColor: '#ffd700',
+                        backgroundColor: 'rgba(255, 215, 0, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: chartOptions
+            });
+        }
+
+        function updateCharts() {
+            fetch('/get_wsd_data')
+                .then(response => response.json())
+                .then(data => {
+                    if (data && data.room_ids && data.temperatures && data.humidities && data.smoke_levels) {
+                        temperatureChart.data.labels = data.room_ids;
+                        temperatureChart.data.datasets[0].data = data.temperatures;
+                        temperatureChart.update();
+
+                        humidityChart.data.labels = data.room_ids;
+                        humidityChart.data.datasets[0].data = data.humidities;
+                        humidityChart.update();
+
+                        smokeChart.data.labels = data.room_ids;
+                        smokeChart.data.datasets[0].data = data.smoke_levels;
+                        smokeChart.update();
+                    }
+                })
+                .catch(error => console.error('Error fetching data:', error));
+        }
+
+        // 初始化图表并开始定时更新
+        document.addEventListener('DOMContentLoaded', () => {
+            initCharts();
+            updateCharts();
+            setInterval(updateCharts, 5000);
+        });
+    </script>
+</body>
+</html>

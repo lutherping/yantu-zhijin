@@ -1,0 +1,2084 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>焰途智引 - AI火灾安全分析与逃生规划系统</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        :root {
+            --deep-space: #020B2D;
+            --tech-blue: #1E88E5;
+            --light-blue: #4c60ff;
+            --dark-blue: #011640;
+            --border-blue: #0a4d9e;
+            --fire-core: #FF6D00;
+            --escape-green: #4CAF50;
+            --text-primary: rgba(255,255,255,0.95);
+            --particle-glow: rgba(255,109,0,0.2);
+            --danger-red: #f44336;
+            --warning-orange: #FF9800;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft YaHei", Arial, sans-serif;
+        }
+
+        body {
+            background: var(--deep-space);
+            color: var(--text-primary);
+            min-height: 100vh;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* 页面边框效果 */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            border: 2px solid var(--border-blue);
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        /* 页面四角装饰 */
+        .corner {
+            position: fixed;
+            width: 30px;
+            height: 30px;
+            border-color: var(--tech-blue);
+            z-index: 101;
+        }
+        .corner-top-left {
+            top: 0;
+            left: 0;
+            border-top: 2px solid;
+            border-left: 2px solid;
+        }
+        .corner-top-right {
+            top: 0;
+            right: 0;
+            border-top: 2px solid;
+            border-right: 2px solid;
+        }
+        .corner-bottom-left {
+            bottom: 0;
+            left: 0;
+            border-bottom: 2px solid;
+            border-left: 2px solid;
+        }
+        .corner-bottom-right {
+            bottom: 0;
+            right: 0;
+            border-bottom: 2px solid;
+            border-right: 2px solid;
+        }
+
+        .header {
+            background-color: rgba(0, 0, 0, 0.5);
+            padding: 15px 20px;
+            display: flex;
+            align-items: center;
+            border-bottom: 1px solid var(--border-blue);
+        }
+
+        .back-button {
+            color: var(--text-primary);
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            font-size: 14px;
+            margin-right: 20px;
+            background: rgba(0, 20, 40, 0.5);
+            padding: 8px 15px;
+            border-radius: 4px;
+            border: 1px solid rgba(30, 136, 229, 0.3);
+            transition: all 0.3s ease;
+        }
+
+        .back-button:hover {
+            background: rgba(30, 136, 229, 0.3);
+            box-shadow: 0 0 10px rgba(30, 136, 229, 0.5);
+        }
+
+        .back-button:before {
+            content: "←";
+            margin-right: 5px;
+        }
+
+        .title {
+            font-size: 24px;
+            font-weight: bold;
+            flex-grow: 1;
+            text-align: center;
+            text-shadow: 0 0 10px rgba(0, 150, 255, 0.5);
+        }
+
+        .main-content {
+            display: flex;
+            padding: 20px;
+            gap: 20px;
+            height: calc(100vh - 60px);
+        }
+
+        .left-panel {
+            flex: 2;
+            background-color: rgba(0, 20, 40, 0.8);
+            border-radius: 8px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid var(--border-blue);
+            overflow-y: auto;
+        }
+
+        .right-panel {
+            flex: 1;
+            max-width: 500px;
+            background-color: rgba(0, 20, 40, 0.8);
+            border-radius: 8px;
+            padding: 20px;
+            overflow-y: auto;
+            border: 1px solid var(--border-blue);
+            scrollbar-width: none;  /* Firefox */
+            -ms-overflow-style: none;  /* IE and Edge */
+        }
+
+        .right-panel::-webkit-scrollbar {
+            display: none;  /* Chrome, Safari, Opera */
+        }
+
+        .panel-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--border-blue);
+            padding-bottom: 10px;
+            text-shadow: 0 0 10px rgba(0, 150, 255, 0.3);
+        }
+
+        .building-model {
+            flex: 0 0 auto;
+            height: 55%;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: rgba(1, 22, 64, 0.5);
+            border-radius: 4px;
+            overflow: hidden;
+            border: 1px solid rgba(30, 136, 229, 0.2);
+        }
+
+        .building-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .building-image {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            z-index: 1;
+        }
+
+        .floor-sections {
+            margin-top: 16px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .floor-card {
+            background: rgba(1, 22, 64, 0.5);
+            border: 1px solid rgba(30, 136, 229, 0.2);
+            border-radius: 4px;
+            padding: 8px;
+        }
+
+        .floor-title {
+            font-size: 14px;
+            margin: 4px 0 8px;
+            color: var(--text-primary);
+            text-shadow: 0 0 8px rgba(0, 150, 255, 0.3);
+        }
+
+        .floor-image {
+            width: 100%;
+            height: auto;
+            max-height: 220px;
+            display: block;
+            border-radius: 3px;
+            object-fit: contain;
+            cursor: zoom-in;
+        }
+
+        .image-modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.75);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 999;
+            padding: 20px;
+        }
+
+        .image-modal.active {
+            display: flex;
+        }
+
+        .image-modal img {
+            max-width: 95vw;
+            max-height: 90vh;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            border: 1px solid rgba(30, 136, 229, 0.3);
+            border-radius: 6px;
+            box-shadow: 0 0 30px rgba(0, 150, 255, 0.25);
+            background: rgba(1, 22, 64, 0.6);
+        }
+
+        .escape-routes-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        /* 添加箭头动画样式 */
+        .escape-arrow {
+            stroke-dasharray: 12;
+            animation: arrow-dash 1s linear infinite;
+        }
+
+        .escape-arrow-high {
+            stroke: #ff4d4f;
+            stroke-width: 3;
+        }
+
+        .escape-arrow-medium {
+            stroke: #ffa940;
+            stroke-width: 2.5;
+        }
+
+        .escape-arrow-normal {
+            stroke: #52c41a;
+            stroke-width: 2;
+        }
+
+        @keyframes arrow-dash {
+            to {
+                stroke-dashoffset: -24;
+            }
+        }
+
+        /* 添加房间标记样式 */
+        .room-marker {
+            fill: rgba(30, 136, 229, 0.2);
+            stroke: #1E88E5;
+            stroke-width: 1;
+            transition: all 0.3s ease;
+        }
+
+        .room-marker:hover {
+            fill: rgba(30, 136, 229, 0.4);
+            stroke-width: 2;
+        }
+
+        .room-marker.danger {
+            fill: rgba(255, 77, 79, 0.2);
+            stroke: #ff4d4f;
+        }
+
+        .room-marker.warning {
+            fill: rgba(255, 169, 64, 0.2);
+            stroke: #ffa940;
+        }
+
+        .room-label {
+            fill: #fff;
+            font-size: 12px;
+            text-anchor: middle;
+            pointer-events: none;
+        }
+
+        .analysis-result {
+            color: var(--text-primary);
+            line-height: 1.6;
+            font-size: 15px;
+        }
+
+        .analysis-section {
+            margin-bottom: 20px;
+            background: rgba(1, 22, 64, 0.3);
+            border-radius: 8px;
+            padding: 20px;
+            border: 1px solid rgba(30, 136, 229, 0.2);
+            overflow: hidden;
+        }
+
+        .section-title {
+            font-size: 16px;
+            color: var(--tech-blue);
+            margin-bottom: 12px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid rgba(30, 136, 229, 0.2);
+            display: flex;
+            align-items: center;
+        }
+
+        .section-content {
+            font-size: 14px;
+            line-height: 1.5;
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .section-content h1,
+        .section-content h2,
+        .section-content h3 {
+            display: none;
+        }
+
+        .section-content p {
+            margin-bottom: 8px;
+            line-height: 1.5;
+            padding: 3px 0;
+        }
+
+        .section-content span {
+            display: inline-block;
+            margin: 2px 4px;
+        }
+
+        .section-content span:not(:last-child)::after {
+            content: "、";
+            margin: 0 1px;
+            color: rgba(255, 255, 255, 0.4);
+        }
+
+        .section-content h3 {
+            font-size: 15px;
+            color: var(--tech-blue);
+            margin: 15px 0 8px;
+            padding-bottom: 4px;
+            border-bottom: 1px solid rgba(30, 136, 229, 0.2);
+            letter-spacing: 0.5px;
+        }
+
+        .risk-analysis p {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 5px;
+            margin-bottom: 10px;
+        }
+
+        .risk-analysis span {
+            padding: 2px 6px;
+            border-radius: 3px;
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        .fire-spot {
+            color: var(--danger-red);
+            font-weight: bold;
+            text-shadow: 0 0 10px rgba(244, 67, 54, 0.5);
+            font-size: 16px;
+        }
+
+        .escape-route {
+            color: var(--escape-green);
+            font-weight: bold;
+            text-shadow: 0 0 5px rgba(76, 175, 80, 0.3);
+            padding: 2px 6px;
+            background: rgba(76, 175, 80, 0.1);
+            border-radius: 3px;
+            margin: 0 2px;
+        }
+
+        .warning-text {
+            color: var(--warning-orange);
+            font-style: italic;
+            font-size: 15px;
+            line-height: 1.6;
+            display: block;
+            margin: 10px 0;
+            padding: 8px;
+            background: rgba(255, 152, 0, 0.1);
+            border-left: 3px solid var(--warning-orange);
+        }
+
+        ol, ul {
+            margin: 12px 0 12px 20px;
+            padding-left: 15px;
+        }
+
+        li {
+            margin-bottom: 10px;
+            line-height: 1.6;
+            position: relative;
+        }
+
+        ol > li::marker {
+            color: var(--tech-blue);
+            font-weight: bold;
+        }
+
+        .status-normal {
+            color: #52c41a;
+            font-weight: 500;
+            padding: 1px 4px;
+            border-radius: 2px;
+            background: rgba(82, 196, 26, 0.1);
+        }
+
+        .status-warning {
+            color: var(--warning-orange);
+            font-weight: 500;
+        }
+
+        .status-danger {
+            color: var(--danger-red);
+            font-weight: 500;
+        }
+
+        /* 火焰动画效果 */
+        @keyframes glow {
+            0% { text-shadow: 0 0 5px rgba(255, 77, 79, 0.5); }
+            50% { text-shadow: 0 0 20px rgba(255, 77, 79, 0.8); }
+            100% { text-shadow: 0 0 5px rgba(255, 77, 79, 0.5); }
+        }
+
+        .fire-spot {
+            animation: glow 2s infinite;
+        }
+
+        /* 粒子效果 */
+        .particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: var(--fire-core);
+            border-radius: 50%;
+            filter: blur(1px);
+            opacity: 0.7;
+            animation: particle-float 3s infinite;
+        }
+
+        @keyframes particle-float {
+            0% {
+                transform: translateY(0) translateX(0) scale(1);
+                opacity: 1;
+                background: var(--fire-core);
+            }
+            50% {
+                transform: translateY(-50px) translateX(var(--x-offset)) scale(1.2);
+                opacity: 0.8;
+                background: #FFA726;
+            }
+            100% {
+                transform: translateY(-100px) translateX(calc(var(--x-offset) * 2)) scale(0.8);
+                opacity: 0;
+                background: #FFD54F;
+            }
+        }
+
+        /* 环境效果 */
+        .environment-canvas {
+            position: fixed;
+            width: 100%;
+            height: 100%;
+            background:
+                radial-gradient(circle at 20% 80%, var(--particle-glow) 0%, transparent 30%),
+                repeating-linear-gradient(45deg,
+                    transparent 45%,
+                    rgba(255,109,0,0.1) 50%,
+                    transparent 55%);
+            animation: hazard-pulse 6s infinite;
+            z-index: -2;
+        }
+
+        @keyframes hazard-pulse {
+            0%, 100% {
+                opacity: 0.8;
+                background-position: 0% 0%;
+            }
+            50% {
+                opacity: 1;
+                background-position: 100% 100%;
+            }
+        }
+
+        /* 火焰效果 */
+        .flame {
+            position: absolute;
+            width: 30px;
+            height: 60px;
+            background: linear-gradient(0deg, var(--fire-core), transparent);
+            filter: blur(8px);
+            border-radius: 50% 50% 20% 20%;
+            animation: flame-flicker 3s infinite;
+        }
+
+        @keyframes flame-flicker {
+            0%, 100% {
+                transform: scale(1) rotate(-2deg);
+                opacity: 0.8;
+            }
+            50% {
+                transform: scale(1.1) rotate(2deg);
+                opacity: 1;
+            }
+        }
+
+        /* 控制面板样式 */
+        .control-panel {
+            background: rgba(1, 22, 64, 0.6);
+            border-radius: 8px;
+            padding: 12px 15px;
+            margin-bottom: 15px;
+            border: 1px solid rgba(30, 136, 229, 0.3);
+        }
+        
+        .fire-status-indicator {
+            font-size: 14px;
+            margin-bottom: 8px;
+            padding: 6px 10px;
+            background: rgba(0, 20, 40, 0.5);
+            border-radius: 4px;
+            text-align: center;
+        }
+        
+        .sprinkler-status {
+            font-size: 13px;
+            margin-bottom: 8px;
+            padding: 6px 10px;
+            background: rgba(0, 20, 40, 0.5);
+            border-radius: 4px;
+            text-align: center;
+        }
+        
+        .sprinkler-status.active {
+            background: rgba(255, 109, 0, 0.2);
+            border: 1px solid rgba(255, 109, 0, 0.5);
+            color: #ff9940;
+            font-weight: 600;
+            animation: pulse 2s infinite;
+        }
+        
+        .sprinkler-status.standby {
+            color: rgba(255,255,255,0.6);
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+        
+        .voice-toggle {
+            width: 100%;
+            padding: 8px 12px;
+            background: rgba(76, 175, 80, 0.2);
+            border: 1px solid rgba(76, 175, 80, 0.5);
+            border-radius: 4px;
+            color: #52c41a;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.3s;
+        }
+        
+        .voice-toggle:hover {
+            background: rgba(76, 175, 80, 0.3);
+            transform: translateY(-2px);
+        }
+        
+        .voice-toggle.disabled {
+            background: rgba(128, 128, 128, 0.2);
+            border-color: rgba(128, 128, 128, 0.5);
+            color: #888;
+        }
+
+        /* 添加危险指标样式 */
+        .danger-indicators {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            gap: 10px;
+        }
+
+        .indicator-card {
+            flex: 1;
+            background: rgba(1, 22, 64, 0.5);
+            border-radius: 8px;
+            padding: 15px;
+            text-align: center;
+            border: 1px solid var(--border-blue);
+        }
+
+        .indicator-title {
+            font-size: 14px;
+            color: var(--text-primary);
+            margin-bottom: 10px;
+            white-space: nowrap;
+        }
+
+        .indicator-value {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .indicator-location {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .temp-value {
+            color: var(--danger-red);
+        }
+
+        .humidity-value {
+            color: var(--warning-orange);
+        }
+
+        .smoke-value {
+            color: var(--danger-red);
+        }
+
+        /* 添加渐变按钮样式 */
+        .refresh-button {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(90deg, var(--tech-blue) 0%, var(--escape-green) 100%);
+            border: none;
+            border-radius: 4px;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 20px;
+        }
+
+        .refresh-button:hover {
+            opacity: 0.9;
+            transform: translateY(-1px);
+        }
+
+        /* 添加加载状态样式 */
+        .refresh-button {
+            position: relative;
+            overflow: hidden;
+        }
+
+        .refresh-button.loading {
+            pointer-events: none;
+            opacity: 0.8;
+        }
+
+        .refresh-button.loading:after {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #fff, transparent);
+            bottom: 0;
+            left: -100%;
+            animation: loading 1.5s linear infinite;
+        }
+
+        @keyframes loading {
+            0% { left: -100%; }
+            100% { left: 100%; }
+        }
+
+        .indicator-card {
+            position: relative;
+            transition: all 0.3s ease;
+        }
+
+        .indicator-card.updating {
+            animation: card-update 0.5s ease;
+        }
+
+        @keyframes card-update {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .error-message {
+            background: rgba(244, 67, 54, 0.1);
+            border: 1px solid var(--danger-red);
+            color: var(--danger-red);
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+            display: none;
+            animation: fade-in 0.3s ease;
+        }
+
+        @keyframes fade-in {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        /* 添加更新计时器样式 */
+        .update-timer {
+            font-size: 13px;
+            color: rgba(30, 136, 229, 0.8);
+            margin-left: 8px;
+            font-weight: normal;
+        }
+
+        /* 更新动画 */
+        .section-content.updating {
+            animation: content-update 0.5s ease;
+        }
+
+        @keyframes content-update {
+            0% { opacity: 0.7; transform: scale(0.98); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        /* 强调重要信息 */
+        .danger {
+            color: #ff4d4f;
+            font-weight: 500;
+            padding: 1px 4px;
+            border-radius: 2px;
+            background: rgba(255, 77, 79, 0.1);
+        }
+
+        .warning {
+            color: #ffa940;
+            font-weight: 500;
+            padding: 1px 4px;
+            border-radius: 2px;
+            background: rgba(255, 169, 64, 0.1);
+        }
+
+        .escape-route {
+            color: #52c41a;
+            font-weight: 500;
+            padding: 1px 4px;
+            border-radius: 2px;
+            background: rgba(82, 196, 26, 0.1);
+            margin: 0 1px;
+        }
+
+        /* 优化列表样式 */
+        .section-content ol {
+            margin: 10px 0;
+            padding-left: 0;
+        }
+
+        .section-content ol > li {
+            margin-bottom: 10px;
+            padding: 10px 12px;
+            background: rgba(1, 22, 64, 0.2);
+            border-radius: 4px;
+            border: 1px solid rgba(30, 136, 229, 0.15);
+        }
+
+        /* AI分析容器 */
+        .ai-analysis-container {
+            color: rgba(255,255,255,0.95);
+        }
+
+        /* 章节标题统一样式 */
+        .section-title {
+            color: var(--tech-blue);
+            font-size: 17px;
+            font-weight: 600;
+            margin: 20px 0 12px 0;
+            padding-bottom: 8px;
+            border-bottom: 2px solid rgba(30, 136, 229, 0.4);
+            letter-spacing: 0.5px;
+        }
+
+        /* 风险分析区域 */
+        .risk-analysis {
+            margin-bottom: 20px;
+        }
+
+        .risk-section {
+            margin: 12px 0;
+            padding: 10px 12px;
+            border-radius: 6px;
+            background: rgba(0, 20, 40, 0.4);
+        }
+
+        .danger-section {
+            border-left: 4px solid var(--danger-red);
+        }
+
+        .warning-section {
+            border-left: 4px solid var(--warning-orange);
+        }
+
+        .normal-section {
+            border-left: 4px solid var(--escape-green);
+        }
+
+        .risk-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-weight: 600;
+            font-size: 14px;
+            margin-right: 8px;
+        }
+
+        .risk-badge.danger {
+            background: rgba(244, 67, 54, 0.2);
+            color: #ff6b6b;
+            border: 1px solid rgba(244, 67, 54, 0.5);
+        }
+
+        .risk-badge.warning {
+            background: rgba(255, 152, 0, 0.2);
+            color: #ffa940;
+            border: 1px solid rgba(255, 152, 0, 0.5);
+        }
+
+        .risk-badge.normal {
+            background: rgba(76, 175, 80, 0.2);
+            color: #52c41a;
+            border: 1px solid rgba(76, 175, 80, 0.5);
+        }
+
+        .room-list {
+            list-style: none;
+            padding: 8px 0 0 0;
+            margin: 0;
+        }
+
+        .room-list li {
+            padding: 6px 0;
+            line-height: 1.6;
+            font-size: 14px;
+        }
+
+        .highlight-danger {
+            color: #ff6b6b;
+            font-weight: 600;
+            padding: 0 4px;
+        }
+
+        .highlight-warning {
+            color: #ffa940;
+            font-weight: 600;
+            padding: 0 4px;
+        }
+
+        /* 逃生路线规划 */
+        .escape-planning {
+            margin: 20px 0;
+        }
+
+        .escape-list {
+            list-style: none;
+            padding: 0;
+            margin: 10px 0;
+            counter-reset: escape-counter;
+        }
+
+        .escape-item {
+            background: rgba(0, 20, 40, 0.5);
+            padding: 14px 16px;
+            margin-bottom: 12px;
+            border-radius: 8px;
+            border-left: 4px solid var(--tech-blue);
+            transition: all 0.3s ease;
+            position: relative;
+            counter-increment: escape-counter;
+        }
+
+        .escape-item::before {
+            content: counter(escape-counter);
+            position: absolute;
+            left: -12px;
+            top: 12px;
+            width: 24px;
+            height: 24px;
+            background: var(--tech-blue);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .escape-item.danger {
+            border-left-color: var(--danger-red);
+            background: rgba(244, 67, 54, 0.08);
+        }
+
+        .escape-item.danger::before {
+            background: var(--danger-red);
+        }
+
+        .escape-item.warning {
+            border-left-color: var(--warning-orange);
+            background: rgba(255, 152, 0, 0.08);
+        }
+
+        .escape-item.warning::before {
+            background: var(--warning-orange);
+        }
+
+        .escape-item:hover {
+            background: rgba(0, 30, 60, 0.7);
+            border-left-width: 6px;
+            transform: translateX(4px);
+            box-shadow: 0 4px 12px rgba(30, 136, 229, 0.3);
+        }
+
+        .room-id {
+            font-size: 16px;
+            color: var(--tech-blue);
+            font-weight: 700;
+            margin-bottom: 10px;
+            letter-spacing: 0.5px;
+        }
+
+        .route-info {
+            padding-left: 0;
+        }
+
+        .main-route, .backup-route {
+            display: flex;
+            align-items: flex-start;
+            margin: 6px 0;
+            line-height: 1.8;
+            font-size: 14px;
+        }
+
+        .route-icon {
+            font-size: 16px;
+            margin-right: 6px;
+            flex-shrink: 0;
+        }
+
+        .route-label {
+            color: rgba(255,255,255,0.7);
+            margin-right: 6px;
+            flex-shrink: 0;
+            font-weight: 500;
+        }
+
+        .escape-route {
+            color: #52c41a;
+            font-weight: 600;
+            flex: 1;
+        }
+
+        .backup-route .escape-route {
+            color: #ffa940;
+        }
+        
+        .route-cost {
+            color: rgba(255,255,255,0.5);
+            font-size: 12px;
+            margin-left: 8px;
+            font-style: italic;
+        }
+        
+        .route-hint {
+            color: rgba(255,255,255,0.8);
+            font-size: 13px;
+            margin: 8px 0;
+            padding: 6px 10px;
+            background: rgba(0, 20, 40, 0.3);
+            border-radius: 4px;
+            border-left: 3px solid var(--tech-blue);
+        }
+
+        .route-cost {
+            color: rgba(255,255,255,0.5);
+            font-size: 12px;
+            margin-left: 8px;
+            font-style: italic;
+        }
+
+        /* ========== 一体化应急指挥系统样式 ========== */
+        
+        .unified-emergency-system {
+            background: rgba(0, 15, 30, 0.95);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        /* 系统标题 */
+        .system-header {
+            background: linear-gradient(135deg, #1890ff 0%, #722ed1 100%);
+            padding: 20px;
+            text-align: center;
+            border-bottom: 3px solid rgba(255,215,0,0.3);
+        }
+
+        .system-title {
+            color: #fff;
+            font-size: 24px;
+            font-weight: bold;
+            margin: 0 0 8px 0;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .system-subtitle {
+            color: rgba(255,255,255,0.9);
+            font-size: 14px;
+            margin: 0;
+        }
+
+        /* 通用section header - 优化版 */
+        .section-header {
+            background: linear-gradient(135deg, 
+                rgba(24, 144, 255, 0.25) 0%, 
+                rgba(114, 46, 209, 0.15) 50%,
+                rgba(24, 144, 255, 0.1) 100%);
+            border: 1px solid rgba(24, 144, 255, 0.4);
+            border-left: 4px solid var(--tech-blue);
+            border-radius: 8px;
+            padding: 16px 20px;
+            margin: 20px 0 16px 0;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .section-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, 
+                transparent, 
+                rgba(24, 144, 255, 0.8), 
+                transparent);
+            animation: shimmer 3s ease-in-out infinite;
+        }
+
+        @keyframes shimmer {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
+        }
+
+        .section-header:hover {
+            transform: translateX(4px);
+            box-shadow: 0 6px 16px rgba(24, 144, 255, 0.4);
+            border-left-width: 6px;
+        }
+
+        .header-icon {
+            font-size: 32px;
+            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
+            animation: pulse-icon 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse-icon {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .header-title {
+            font-size: 20px;
+            font-weight: bold;
+            color: #fff;
+            flex: 1;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+            letter-spacing: 1px;
+        }
+
+        .header-badge {
+            background: linear-gradient(135deg, 
+                rgba(24, 144, 255, 0.4), 
+                rgba(24, 144, 255, 0.2));
+            border: 1px solid rgba(24, 144, 255, 0.6);
+            padding: 6px 14px;
+            border-radius: 16px;
+            font-size: 12px;
+            color: #fff;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            box-shadow: 0 2px 8px rgba(24, 144, 255, 0.3);
+        }
+
+        /* AI智能指挥区域 */
+        .command-center {
+            padding: 0 16px 16px 16px;
+        }
+
+        /* AI智能指挥标题特殊样式 */
+        .command-center .section-header {
+            background: linear-gradient(135deg, 
+                rgba(24, 144, 255, 0.3) 0%, 
+                rgba(0, 200, 150, 0.15) 100%);
+            border-left-color: #1890ff;
+        }
+
+        .command-center .header-icon {
+            color: #1890ff;
+            text-shadow: 0 0 10px rgba(24, 144, 255, 0.5);
+        }
+
+        /* 路径规划标题特殊样式 */
+        .route-execution .section-header {
+            background: linear-gradient(135deg, 
+                rgba(82, 196, 26, 0.25) 0%, 
+                rgba(255, 215, 0, 0.15) 100%);
+            border-left-color: #52c41a;
+        }
+
+        .route-execution .header-icon {
+            color: #52c41a;
+            text-shadow: 0 0 10px rgba(82, 196, 26, 0.5);
+        }
+
+        .command-content {
+            display: grid;
+            gap: 12px;
+        }
+
+        /* 路径验证框 */
+        .verify-box {
+            background: linear-gradient(135deg, rgba(82, 196, 26, 0.15), rgba(82, 196, 26, 0.05));
+            border: 1px solid rgba(82, 196, 26, 0.4);
+            border-radius: 8px;
+            padding: 12px;
+        }
+
+        .verify-title {
+            color: #52c41a;
+            font-weight: bold;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .verify-content {
+            color: rgba(255,255,255,0.9);
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        /* 疏散决策框 */
+        .decision-box {
+            background: linear-gradient(135deg, rgba(24, 144, 255, 0.15), rgba(24, 144, 255, 0.05));
+            border: 1px solid rgba(24, 144, 255, 0.4);
+            border-radius: 8px;
+            padding: 12px;
+        }
+
+        .decision-title {
+            color: #1890ff;
+            font-weight: bold;
+            margin-bottom: 12px;
+            font-size: 14px;
+        }
+
+        .decision-item {
+            padding: 8px 12px;
+            margin: 6px 0;
+            border-radius: 6px;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .decision-item.urgent {
+            background: rgba(255, 77, 79, 0.2);
+            border-left: 3px solid #ff4d4f;
+            color: #fff;
+        }
+
+        .decision-item.warning {
+            background: rgba(250, 173, 20, 0.2);
+            border-left: 3px solid #faad14;
+            color: #fff;
+        }
+
+        .decision-item.safe {
+            background: rgba(82, 196, 26, 0.2);
+            border-left: 3px solid #52c41a;
+            color: rgba(255,255,255,0.9);
+        }
+
+        /* 关键指令框 */
+        .command-box {
+            background: linear-gradient(135deg, rgba(250, 173, 20, 0.15), rgba(250, 173, 20, 0.05));
+            border: 1px solid rgba(250, 173, 20, 0.4);
+            border-radius: 8px;
+            padding: 12px;
+        }
+
+        .command-title {
+            color: #faad14;
+            font-weight: bold;
+            margin-bottom: 12px;
+            font-size: 14px;
+        }
+
+        .command-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .command-item {
+            background: rgba(250, 173, 20, 0.1);
+            padding: 10px 14px;
+            margin: 6px 0;
+            border-radius: 6px;
+            border-left: 3px solid #faad14;
+            color: #fff;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        /* 路径执行区域 */
+        .route-execution {
+            padding: 0 16px 16px 16px;
+            border-top: 2px solid rgba(24, 144, 255, 0.2);
+            margin-top: 16px;
+        }
+
+        .route-hint-box {
+            background: linear-gradient(135deg, rgba(24, 144, 255, 0.15), rgba(82, 196, 26, 0.1));
+            border: 1px solid rgba(24, 144, 255, 0.3);
+            border-radius: 6px;
+            padding: 12px 16px;
+            margin: 12px 0;
+            color: rgba(255,255,255,0.9);
+            font-size: 13px;
+            text-align: center;
+        }
+
+        /* 详细逃生列表 */
+        .escape-list-detailed {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .escape-item-detailed {
+            background: rgba(0, 20, 40, 0.7);
+            border-radius: 8px;
+            padding: 16px;
+            border-left: 4px solid;
+            transition: all 0.3s ease;
+        }
+
+        .escape-item-detailed.danger {
+            border-left-color: #ff4d4f;
+            background: linear-gradient(90deg, rgba(255, 77, 79, 0.15), rgba(0, 20, 40, 0.7));
+        }
+
+        .escape-item-detailed.warning {
+            border-left-color: #faad14;
+            background: linear-gradient(90deg, rgba(250, 173, 20, 0.15), rgba(0, 20, 40, 0.7));
+        }
+
+        .escape-item-detailed.normal {
+            border-left-color: #52c41a;
+            background: linear-gradient(90deg, rgba(82, 196, 26, 0.1), rgba(0, 20, 40, 0.7));
+        }
+
+        .escape-item-detailed:hover {
+            transform: translateX(4px);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+        }
+
+        .item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .room-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .room-number {
+            font-size: 18px;
+            font-weight: bold;
+            color: #fff;
+        }
+
+        .risk-badge-danger, .risk-badge-warning, .risk-badge-normal {
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .risk-badge-danger {
+            background: rgba(255, 77, 79, 0.3);
+            color: #ff6b6b;
+            border: 1px solid rgba(255, 77, 79, 0.5);
+        }
+
+        .risk-badge-warning {
+            background: rgba(250, 173, 20, 0.3);
+            color: #ffc53d;
+            border: 1px solid rgba(250, 173, 20, 0.5);
+        }
+
+        .risk-badge-normal {
+            background: rgba(82, 196, 26, 0.2);
+            color: #95de64;
+            border: 1px solid rgba(82, 196, 26, 0.4);
+        }
+
+        .priority-urgent, .priority-warning, .priority-normal {
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .priority-urgent {
+            background: rgba(255, 77, 79, 0.25);
+            color: #fff;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .priority-warning {
+            background: rgba(250, 173, 20, 0.25);
+            color: #fff;
+        }
+
+        .priority-normal {
+            background: rgba(82, 196, 26, 0.2);
+            color: rgba(255,255,255,0.8);
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        .sensor-info {
+            display: flex;
+            gap: 12px;
+            font-size: 13px;
+        }
+
+        .sensor-temp, .sensor-humidity, .sensor-smoke {
+            padding: 4px 8px;
+            background: rgba(0, 10, 20, 0.6);
+            border-radius: 4px;
+            color: rgba(255,255,255,0.9);
+        }
+
+        .route-details {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .main-route-box, .backup-route-box {
+            background: rgba(0, 30, 60, 0.5);
+            border-radius: 6px;
+            padding: 10px 14px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .main-route-box {
+            border: 1px solid rgba(24, 144, 255, 0.4);
+        }
+
+        .backup-route-box {
+            border: 1px solid rgba(82, 196, 26, 0.3);
+        }
+
+        .route-label {
+            font-size: 14px;
+            font-weight: 600;
+            color: rgba(255,255,255,0.9);
+            white-space: nowrap;
+        }
+
+        .route-path {
+            font-size: 14px;
+            color: #fff;
+            flex: 1;
+            font-weight: 500;
+        }
+
+        /* 紧急措施 */
+        .emergency-actions {
+            margin: 20px 0;
+        }
+
+        .action-list {
+            list-style: none;
+            padding: 0;
+            margin: 10px 0;
+        }
+
+        .action-list li {
+            background: rgba(0, 20, 40, 0.4);
+            padding: 10px 14px 10px 36px;
+            margin-bottom: 10px;
+            border-radius: 6px;
+            border-left: 3px solid var(--warning-orange);
+            line-height: 1.6;
+            font-size: 14px;
+            position: relative;
+        }
+
+        .action-list li::before {
+            content: "▸";
+            position: absolute;
+            left: 14px;
+            color: var(--warning-orange);
+            font-weight: bold;
+            font-size: 16px;
+        }
+
+        .action-list li strong {
+            color: var(--tech-blue);
+        }
+
+        /* 错误消息 */
+        .error-message {
+            background: rgba(244, 67, 54, 0.15);
+            border: 1px solid rgba(244, 67, 54, 0.5);
+            color: #ff6b6b;
+            padding: 12px 16px;
+            border-radius: 6px;
+            margin: 10px 0;
+        }
+
+        /* 添加加载指示器 */
+        .loading-indicator {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background: linear-gradient(90deg, var(--tech-blue), var(--escape-green));
+            transition: width 30s linear;
+        }
+
+        .loading-indicator.active {
+            width: 100%;
+        }
+
+        /* 优化紧急措施样式 */
+        .emergency-measures {
+            margin-top: 12px;
+            padding: 8px 10px;
+            background: rgba(1, 22, 64, 0.2);
+            border-radius: 4px;
+            border-left: 3px solid var(--tech-blue);
+        }
+
+        .emergency-measures p {
+            margin: 4px 0;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body>
+    <!-- 页面四角装饰 -->
+    <div class="corner corner-top-right"></div>
+    <div class="corner corner-bottom-left"></div>
+    <div class="corner corner-bottom-right"></div>
+
+    <div class="header">
+        <a href="/" class="back-button">返回首页</a>
+        <h1 class="title">焰途智引 - AI火灾安全分析与逃生规划系统</h1>
+    </div>
+
+    <div class="main-content">
+        <div class="left-panel">
+            <h2 class="panel-title">建筑平面图与火灾监测</h2>
+            <div class="building-model">
+                <div class="building-container">
+                    <img src="/static/images/building.png" alt="建筑平面图" class="building-image" id="buildingImage">
+                    <svg class="escape-routes-layer" id="escapeRoutesLayer" preserveAspectRatio="xMidYMid meet">
+                        <defs>
+                            <marker id="arrowhead-normal" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                                <polygon points="0 0, 10 3.5, 0 7" fill="#52c41a"/>
+                            </marker>
+                            <marker id="arrowhead-warning" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                                <polygon points="0 0, 10 3.5, 0 7" fill="#ffa940"/>
+                            </marker>
+                            <marker id="arrowhead-danger" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                                <polygon points="0 0, 10 3.5, 0 7" fill="#ff4d4f"/>
+                            </marker>
+                        </defs>
+                        <!-- 房间和路径将通过JavaScript动态添加 -->
+                    </svg>
+                </div>
+            </div>
+
+            <div class="floor-sections">
+                <div class="floor-card">
+                    <div class="floor-title">一楼截面图</div>
+                    <img src="/static/楼层截面图/一楼.png" alt="一楼截面图" class="floor-image">
+                </div>
+                <div class="floor-card">
+                    <div class="floor-title">二楼截面图</div>
+                    <img src="/static/楼层截面图/二楼.png" alt="二楼截面图" class="floor-image">
+                </div>
+            </div>
+        </div>
+
+        <div class="right-panel">
+            <h2 class="panel-title">危险指标</h2>
+            <div class="error-message" id="errorMessage"></div>
+            
+            <div class="danger-indicators">
+                <div class="indicator-card">
+                    <div class="indicator-title">最高温度</div>
+                    <div class="indicator-value temp-value">{{ max_temp }}°C</div>
+                    <div class="indicator-location">房间:{{ max_temp_room }}</div>
+                </div>
+                <div class="indicator-card">
+                    <div class="indicator-title">最低湿度</div>
+                    <div class="indicator-value humidity-value">{{ min_humid }}%</div>
+                    <div class="indicator-location">房间:{{ min_humid_room }}</div>
+                </div>
+                <div class="indicator-card">
+                    <div class="indicator-title">最高烟雾浓度</div>
+                    <div class="indicator-value smoke-value">{{ max_smoke }}ppm</div>
+                    <div class="indicator-location">房间:{{ max_smoke_room }}</div>
+                </div>
+            </div>
+
+            <div class="analysis-result">
+                <div class="analysis-section">
+                    <h3 class="section-title">AI实时分析 <span class="update-timer">15</span>秒后更新</h3>
+                    <div class="section-content">
+                        {{ ai_result | safe }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 图片放大预览 -->
+    <div class="image-modal" id="imageModal" aria-hidden="true">
+        <img id="imageModalContent" alt="预览图">
+    </div>
+
+    <!-- 粒子效果 -->
+    <div class="particles" id="particles"></div>
+
+    <script>
+        let refreshTimer = null;
+        let isRefreshing = false;
+        let countdown = 30;  // 初始倒计时，会根据实际刷新间隔动态更新
+        let countdownTimer = null;  // 倒计时定时器
+
+        // 创建粒子效果
+        function createParticles() {
+            const particlesContainer = document.getElementById('particles');
+            const particleCount = 50;
+            
+            for (let i = 0; i < particleCount; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                
+                // 随机位置
+                const x = Math.random() * 100;
+                const y = Math.random() * 100;
+                
+                // 随机大小
+                const size = Math.random() * 3 + 2;
+                
+                // 随机动画延迟
+                const delay = Math.random() * 2;
+                
+                // 随机动画持续时间
+                const duration = Math.random() * 2 + 2;
+                
+                particle.style.left = `${x}%`;
+                particle.style.top = `${y}%`;
+                particle.style.width = `${size}px`;
+                particle.style.height = `${size}px`;
+                particle.style.animationDelay = `${delay}s`;
+                particle.style.animationDuration = `${duration}s`;
+                
+                // 设置X轴偏移量
+                particle.style.setProperty('--x-offset', (Math.random() * 100 - 50) + 'px');
+                
+                // 添加火焰效果
+                if (Math.random() > 0.7) {
+                    const flame = document.createElement('div');
+                    flame.className = 'flame';
+                    flame.style.left = `${x}%`;
+                    flame.style.top = `${y}%`;
+                    flame.style.animationDelay = `${delay}s`;
+                    particlesContainer.appendChild(flame);
+                }
+                
+                particlesContainer.appendChild(particle);
+            }
+        }
+
+        // 显示错误消息
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+            setTimeout(() => {
+                errorDiv.style.display = 'none';
+            }, 5000);
+        }
+
+        // 更新指示卡片的值
+        function updateIndicatorCard(selector, value, room) {
+            const card = document.querySelector(selector).closest('.indicator-card');
+            const valueElement = card.querySelector(selector);
+            const locationElement = valueElement.nextElementSibling;
+            
+            // 更新值
+valueElement.textContent = value;
+
+let locationText = '';
+
+if (/^\d+$/.test(room)) {
+    // 纯数字
+    locationText = '房间:' + room;
+
+} else if (/^P\d+$/.test(room)) {
+    // P开头 + 数字
+    const pNum = parseInt(room.substring(1), 10);
+
+    if (pNum >= 1 && pNum <= 3) {
+        locationText = '楼梯间:'+ room;
+    } else if (pNum >= 4 && pNum <= 6) {
+        locationText = '出口' + room;
+    } else {
+        locationText = room;  // 其他P开头情况
+    }
+
+} else {
+    // 其他情况
+    locationText = room;
+}
+
+locationElement.textContent = locationText;
+            
+            // 添加更新动画
+            card.classList.add('updating');
+            setTimeout(() => card.classList.remove('updating'), 500);
+        }
+
+        // 更新倒计时显示
+        function updateCountdown() {
+            const timerElement = document.querySelector('.update-timer');
+            if (timerElement) {
+                timerElement.textContent = countdown;
+            }
+            
+            if (countdown > 0) {
+                countdown--;
+            }
+            
+            // 注意：不在这里触发刷新，刷新由setTimeout控制
+            // 倒计时只是显示作用
+        }
+
+        // 重置倒计时（在刷新分析后调用）
+        function resetCountdown(interval) {
+            countdown = interval;
+            countdown = 10;
+            console.log(`[倒计时] 重置为 ${interval} 秒`);
+            
+            // 清除旧的倒计时定时器
+            if (countdownTimer) {
+                clearInterval(countdownTimer);
+                console.log('[倒计时] 清除旧定时器');
+            }
+            
+            // 启动新的倒计时定时器
+            countdownTimer = setInterval(updateCountdown, 1000);
+            console.log('[倒计时] 启动新定时器');
+            
+            // 立即更新显示
+            const timerElement = document.querySelector('.update-timer');
+            if (timerElement) {
+                timerElement.textContent = countdown;
+            }
+        }
+
+        // 添加逃生路径绘制相关函数
+        const roomCoordinates = {
+            // 一楼房间坐标
+            '101': { x: 100, y: 100 },
+            '102': { x: 200, y: 100 },
+            '103': { x: 300, y: 100 },
+            '104': { x: 100, y: 200 },
+            '105': { x: 200, y: 200 },
+            '106': { x: 300, y: 200 },
+            // 二楼房间坐标
+            '201': { x: 100, y: 300 },
+            '202': { x: 200, y: 300 },
+            '203': { x: 300, y: 300 },
+            '204': { x: 100, y: 400 },
+            '205': { x: 200, y: 400 },
+            '206': { x: 300, y: 400 },
+            // 出口坐标
+            'P1': { x: 200, y: 50 },  // 正门
+            'P5': { x: 50, y: 150 },  // 侧门1
+            'P6': { x: 350, y: 150 }, // 侧门2
+            // 楼梯坐标
+            'P2': { x: 150, y: 150 },
+            'P3': { x: 250, y: 150 },
+            'P4': { x: 350, y: 150 },
+            'P7': { x: 150, y: 350 },
+            'P8': { x: 250, y: 350 },
+            'P9': { x: 350, y: 350 }
+        };
+
+        function initializeEscapeRoutes() {
+            const svg = document.getElementById('escapeRoutesLayer');
+            const img = document.getElementById('buildingImage');
+
+            // 等待图片加载完成
+            img.onload = function() {
+                // 设置SVG尺寸匹配图片
+                svg.setAttribute('viewBox', `0 0 ${img.width} ${img.height}`);
+                
+                // 添加房间标记
+                Object.entries(roomCoordinates).forEach(([room, coord]) => {
+                    // 创建房间标记
+                    const marker = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                    marker.setAttribute('x', coord.x - 15);
+                    marker.setAttribute('y', coord.y - 15);
+                    marker.setAttribute('width', 30);
+                    marker.setAttribute('height', 30);
+                    marker.setAttribute('class', 'room-marker');
+                    marker.setAttribute('id', `room-${room}`);
+                    
+                    // 创建房间标签
+                    const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    label.setAttribute('x', coord.x);
+                    label.setAttribute('y', coord.y + 5);
+                    label.setAttribute('class', 'room-label');
+                    label.textContent = room;
+                    
+                    svg.appendChild(marker);
+                    svg.appendChild(label);
+                });
+            };
+        }
+
+        function drawEscapeRoute(fromRoom, path, riskLevel = 'normal') {
+            // 关闭路径绘制（不显示任何线路）
+            return;
+            const svg = document.getElementById('escapeRoutesLayer');
+            const points = [];
+            // 起点坐标必须存在，否则跳过绘制，避免报错
+            let currentPoint = roomCoordinates[fromRoom];
+            if (!currentPoint) {
+                console.warn('[逃生路径] 未找到房间坐标，跳过绘制:', fromRoom);
+                return;
+            }
+            points.push(currentPoint);
+
+            // 解析路径字符串，提取路径点
+            const pathPoints = path.match(/[P\d]+/g) || [];
+            pathPoints.forEach(point => {
+                if (roomCoordinates[point]) {
+                    points.push(roomCoordinates[point]);
+                }
+            });
+
+            // 创建路径
+            const pathElement = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            const pathData = points
+                .filter(p => p && typeof p.x === 'number' && typeof p.y === 'number')
+                .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`)
+                .join(' ');
+
+            // 如果有效点不足以构成路径，则不绘制
+            if (!pathData) {
+                return;
+            }
+
+            pathElement.setAttribute('d', pathData);
+            pathElement.setAttribute('class', `escape-arrow escape-arrow-${riskLevel}`);
+            pathElement.setAttribute('fill', 'none');
+            // 不显示路径箭头（只保留线路）
+
+            svg.appendChild(pathElement);
+        }
+
+        function updateEscapeRoutes(aiResult) {
+            // 清除现有路径
+            const svg = document.getElementById('escapeRoutesLayer');
+            svg.querySelectorAll('path').forEach(path => path.remove());
+            
+            // 重置所有房间标记的状态
+            document.querySelectorAll('.room-marker').forEach(marker => {
+                marker.className.baseVal = 'room-marker';
+            });
+
+            // 解析AI结果，提取路径信息并绘制
+            // 这里需要根据实际的AI结果格式进行解析
+            // 示例格式：
+            // {
+            //     room: "101",
+            //     risk: "high",
+            //     path: "→P1出口"
+            // }
+            
+            aiResult.forEach(route => {
+                const marker = document.getElementById(`room-${route.room}`);
+                if (marker) {
+                    marker.classList.add(route.risk);
+                }
+                drawEscapeRoute(route.room, route.path, route.risk);
+            });
+        }
+
+        // 修改refreshAnalysis函数，添加路径更新
+        // 语音播报功能
+        let speechSynthesis = window.speechSynthesis;
+        let isVoiceEnabled = true;  // 语音播报开关
+        let currentRefreshInterval = 3000;  // 当前刷新间隔（秒）
+        
+        function speakText(text) {
+            if (!isVoiceEnabled || !speechSynthesis) return;
+            
+            // 停止当前播报
+            speechSynthesis.cancel();
+            
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'zh-CN';
+            utterance.rate = 1.0;  // 语速
+            utterance.pitch = 1.0;  // 音调
+            utterance.volume = 1.0;  // 音量
+            
+            speechSynthesis.speak(utterance);
+        }
+        
+        function playVoiceScript(voiceScript) {
+            if (!isVoiceEnabled || !voiceScript || voiceScript.length === 0) return;
+            
+            // 逐句播报，每句之间间隔1秒
+            let index = 0;
+            function speakNext() {
+                if (index < voiceScript.length) {
+                    speakText(voiceScript[index]);
+                    index++;
+                    setTimeout(speakNext, 3000);  // 每句间隔3秒
+                }
+            }
+            speakNext();
+        }
+        
+        // updateSprinklerStatus 函数已移除（洒水装置状态不再显示）
+        
+        
+        // updateFireStatus 函数已移除（态势评估不再显示）
+
+        async function refreshAnalysis() {
+            if (isRefreshing) return;
+            isRefreshing = true;
+            
+            // 记录开始时间
+            const startTime = Date.now();
+
+            try {
+                // 暂停倒计时（显示"更新中..."）
+                console.log('[倒计时] 开始刷新，暂停倒计时');
+                if (countdownTimer) {
+                    clearInterval(countdownTimer);
+                    countdownTimer = null;  // 清空引用
+                }
+                const timerElement = document.querySelector('.update-timer');
+                if (timerElement) {
+                    timerElement.textContent = '更新中...';
+                }
+
+                const response = await fetch('/reanalyze', {
+                    method: 'POST',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                });
+
+                if (!response.ok) {
+                    throw new Error('网络请求失败');
+                }
+
+                const data = await response.json();
+                
+                if (data.error) {
+                    throw new Error(data.error);
+                }
+
+                // 更新危险指标
+                updateIndicatorCard('.temp-value', data.indicators.max_temp + '°C', data.indicators.max_temp_room);
+                updateIndicatorCard('.humidity-value', data.indicators.min_humid + '%', data.indicators.min_humid_room);
+                updateIndicatorCard('.smoke-value', data.indicators.max_smoke + 'ppm', data.indicators.max_smoke_room);
+
+                // 更新AI分析结果
+                const contentElement = document.querySelector('.section-content');
+                if (contentElement && data.ai_result) {
+                    contentElement.style.opacity = '0';
+                    setTimeout(() => {
+                        // 直接使用后端生成的标准化HTML
+                        contentElement.innerHTML = data.ai_result;
+                        contentElement.style.opacity = '1';
+                        contentElement.classList.add('updating');
+                        setTimeout(() => contentElement.classList.remove('updating'), 500);
+                    }, 300);
+
+                    // 更新逃生路径显示
+                    if (data.escape_routes) {
+                        updateEscapeRoutes(data.escape_routes);
+                    }
+                }
+                
+                // 🔊 语音播报
+                if (data.voice_script && data.voice_script.length > 0) {
+                    console.log('开始语音播报:', data.voice_script);
+                    setTimeout(() => playVoiceScript(data.voice_script), 1000);
+                }
+                
+                // 🔄 更新刷新间隔和倒计时
+                // 前端固定刷新间隔：忽略后端返回的 refresh_interval
+                const refreshInterval = currentRefreshInterval;
+                
+                // 计算本次刷新消耗的时间（秒）
+                const elapsedTime = Math.ceil((Date.now() - startTime) / 100);
+                console.log(`刷新完成，耗时: ${elapsedTime}秒，下次刷新间隔: ${currentRefreshInterval}秒`);
+                
+                // 重置倒计时显示（考虑已消耗的时间）
+                // 倒计时显示的是距离下次刷新的时间
+                resetCountdown(currentRefreshInterval);
+                
+                // 清除旧的定时器，设置新的定时器
+                if (window.autoRefreshTimer) {
+                    clearTimeout(window.autoRefreshTimer);
+                }
+                window.autoRefreshTimer = setTimeout(refreshAnalysis, currentRefreshInterval * 1000);
+                
+                // 态势评估已移除
+
+            } catch (error) {
+                console.error('刷新分析失败:', error);
+                showError('数据刷新失败: ' + error.message);
+                
+                // 错误时也要重新启动倒计时
+                resetCountdown(currentRefreshInterval);
+                if (window.autoRefreshTimer) {
+                    clearTimeout(window.autoRefreshTimer);
+                }
+                window.autoRefreshTimer = setTimeout(refreshAnalysis, currentRefreshInterval * 1000);
+            } finally {
+                isRefreshing = false;
+            }
+        }
+
+        // 页面加载时初始化
+        window.addEventListener('load', function() {
+            createParticles();
+            initializeEscapeRoutes(); // 初始化逃生路径图层
+
+            // 图片放大预览（截面图）
+            const modal = document.getElementById('imageModal');
+            const modalImg = document.getElementById('imageModalContent');
+            document.querySelectorAll('.floor-image').forEach(img => {
+                img.addEventListener('click', () => {
+                    modalImg.src = img.src;
+                    modal.classList.add('active');
+                    modal.setAttribute('aria-hidden', 'false');
+                });
+            });
+            if (modal) {
+                modal.addEventListener('click', () => {
+                    modal.classList.remove('active');
+                    modal.setAttribute('aria-hidden', 'true');
+                });
+            }
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    modal.classList.remove('active');
+                    modal.setAttribute('aria-hidden', 'true');
+                }
+            });
+            
+            // 定期刷新粒子效果
+            setInterval(function() {
+                const particlesContainer = document.getElementById('particles');
+                particlesContainer.innerHTML = '';
+                createParticles();
+            }, 6000);
+
+            // 开始自动刷新数据（使用动态刷新间隔）
+            refreshAnalysis(); // 立即执行一次，会在完成后启动倒计时
+            // 不再使用固定间隔，而是在refreshAnalysis中动态设置下次刷新时间和倒计时
+
+            // 添加加载指示器
+            const section = document.querySelector('.analysis-section');
+            const indicator = document.createElement('div');
+            indicator.className = 'loading-indicator';
+            section.style.position = 'relative';
+            section.appendChild(indicator);
+
+            // 控制加载指示器动画
+            setInterval(() => {
+                indicator.classList.remove('active');
+                void indicator.offsetWidth; // 触发重排
+                indicator.classList.add('active');
+                refreshAnalysis(); // 在加载指示器重置时刷新数据
+            }, 15000);
+        });
+    </script>
+</body>
+</html>

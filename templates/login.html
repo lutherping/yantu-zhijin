@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>焰途智引 - AI火场疏导系统</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --deep-space: #020B2D;
+            --tech-blue: #1E88E5;
+            --fire-core: #FF6D00;
+            --escape-green: #4CAF50;
+            --text-primary: rgba(255,255,255,0.95);
+            --particle-glow: rgba(255,109,0,0.2);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Exo 2', 'Microsoft YaHei', sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            background: var(--deep-space);
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* 左侧建筑区域 */
+        .building-scene {
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: 50%;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            perspective: 1500px;
+            z-index: 1;
+        }
+
+        .building-container {
+            position: relative;
+            transform-style: preserve-3d;
+            animation: building-rotate 30s infinite linear;
+            perspective: 2000px;
+        }
+
+        /* 主楼 */
+        .building {
+            position: relative;
+            width: 320px;
+            height: 400px;
+            transform-style: preserve-3d;
+            transform: perspective(2000px) translateZ(-150px);
+        }
+
+        /* 主体楼层 */
+        .floor {
+            position: absolute;
+            width: 100%;
+            height: 80px;
+            background: linear-gradient(135deg,
+                rgba(30,136,229,0.98),
+                rgba(13,27,70,0.99),
+                rgba(30,136,229,0.95));
+            border: 1px solid var(--tech-blue);
+            transform-style: preserve-3d;
+            box-shadow:
+                0 0 40px rgba(30,136,229,0.5),
+                inset 0 0 30px rgba(255,255,255,0.2);
+            backdrop-filter: blur(8px);
+        }
+
+        /* 错层部分 */
+        .floor:nth-child(odd) {
+            width: 70%;
+            right: 0;
+            transform: translateZ(60px) skewY(-2deg);
+        }
+
+        .floor:nth-child(even) {
+            width: 70%;
+            left: 0;
+            transform: translateZ(-60px) skewY(2deg);
+        }
+
+        /* 复式结构 */
+        .duplex {
+            position: absolute;
+            width: 40%;
+            height: 160px;
+            background: linear-gradient(135deg,
+                rgba(30,136,229,0.95),
+                rgba(13,27,70,0.98),
+                rgba(30,136,229,0.9));
+            border: 1px solid var(--tech-blue);
+            transform-style: preserve-3d;
+            box-shadow:
+                0 0 45px rgba(30,136,229,0.6),
+                inset 0 0 35px rgba(255,255,255,0.25);
+        }
+
+        .duplex-left {
+            left: 0;
+            transform: translateZ(-80px) rotateY(-12deg) skewY(-1deg);
+        }
+
+        .duplex-right {
+            right: 0;
+            transform: translateZ(-80px) rotateY(12deg) skewY(1deg);
+        }
+
+        /* 窗户网格 */
+        .windows {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            padding: 10px;
+        }
+
+        .duplex .windows {
+            grid-template-rows: repeat(2, 1fr);
+            grid-template-columns: repeat(2, 1fr);
+        }
+
+        .window {
+            background: linear-gradient(135deg,
+                rgba(255, 255, 255, 0.3),
+                rgba(255, 255, 255, 0.1));
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            height: 40px;
+            position: relative;
+            overflow: hidden;
+            transform-style: preserve-3d;
+            transition: all 0.3s ease;
+            box-shadow:
+                inset 0 0 20px rgba(30,136,229,0.5),
+                0 0 15px rgba(30,136,229,0.3);
+        }
+
+        .window::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(45deg,
+                transparent,
+                rgba(255, 255, 255, 0.2),
+                transparent);
+            transform: translateZ(5px);
+        }
+
+        .duplex .window {
+            height: 100%;
+        }
+
+        /* 阳台 */
+        .balcony {
+            position: absolute;
+            bottom: -12px;
+            width: calc(100% + 50px);
+            height: 18px;
+            background: linear-gradient(90deg,
+                rgba(30,136,229,0.95),
+                rgba(30,136,229,0.6));
+            transform-style: preserve-3d;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+
+        .floor:nth-child(odd) .balcony {
+            right: -25px;
+            transform: rotateX(-25deg) translateZ(8px) skewX(-2deg);
+        }
+
+        .floor:nth-child(even) .balcony {
+            left: -25px;
+            transform: rotateX(-25deg) translateZ(8px) skewX(2deg);
+        }
+
+        .duplex .balcony {
+            width: calc(100% + 15px);
+            height: 12px;
+        }
+
+        /* 楼层侧面 */
+        .floor::before {
+            content: '';
+            position: absolute;
+            height: 100%;
+            width: 100px;
+            background: linear-gradient(90deg,
+                rgba(30,136,229,0.95),
+                rgba(13,27,70,0.98));
+            box-shadow: inset 0 0 40px rgba(0,0,0,0.5);
+        }
+
+        .floor:nth-child(odd)::before {
+            left: -100px;
+            transform: rotateY(-90deg) skewX(2deg);
+            transform-origin: right;
+        }
+
+        .floor:nth-child(even)::before {
+            right: -100px;
+            transform: rotateY(90deg) skewX(-2deg);
+            transform-origin: left;
+        }
+
+        .duplex::before {
+            content: '';
+            position: absolute;
+            height: 100%;
+            width: 40px;
+            background: linear-gradient(90deg, rgba(30,136,229,0.5), rgba(13,27,70,0.6));
+            transform: rotateY(90deg);
+            transform-origin: left;
+            right: -40px;
+        }
+
+        /* 楼顶装饰 */
+        .roof {
+            position: absolute;
+            top: -50px;
+            width: 100%;
+            height: 50px;
+            background: linear-gradient(135deg,
+                var(--tech-blue),
+                rgba(30,136,229,0.9));
+            transform-style: preserve-3d;
+            box-shadow: 0 0 50px rgba(30,136,229,0.7);
+        }
+
+        .roof::before {
+            content: '';
+            position: absolute;
+            width: 100px;
+            height: 100%;
+            right: -100px;
+            background: linear-gradient(90deg,
+                rgba(30,136,229,0.98),
+                rgba(30,136,229,0.8));
+            transform: rotateY(90deg) skewX(-2deg);
+            transform-origin: left;
+        }
+
+        .roof::after {
+            content: '';
+            position: absolute;
+            width: 320px;
+            height: 100px;
+            background: linear-gradient(180deg,
+                rgba(30,136,229,0.98),
+                rgba(30,136,229,0.8));
+            transform: rotateX(-90deg) translateZ(-25px);
+            transform-origin: top;
+            top: 0;
+            left: -35px;
+            box-shadow: 0 0 60px rgba(30,136,229,0.6);
+        }
+
+        /* 火焰效果 */
+        .fire-effect {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .flame {
+            position: absolute;
+            width: 30px;
+            height: 60px;
+            background: linear-gradient(0deg, var(--fire-core), transparent);
+            filter: blur(8px);
+            border-radius: 50% 50% 20% 20%;
+            animation: flame-flicker 3s infinite;
+        }
+
+        /* 火星粒子 */
+        .particles {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: var(--fire-core);
+            border-radius: 50%;
+            filter: blur(1px);
+            animation: particle-float 2s infinite;
+        }
+
+        /* 紧急标识 */
+        .emergency-sign {
+            position: absolute;
+            top: -60px;
+            width: 100%;
+            text-align: center;
+            color: #FF4444;
+            font-size: 36px;
+            font-weight: bold;
+            text-shadow: 0 0 20px rgba(255,68,68,0.8);
+            animation: emergency-blink 2s infinite;
+        }
+
+        @keyframes building-rotate {
+            from { transform: rotateY(0deg); }
+            to { transform: rotateY(360deg); }
+        }
+
+        @keyframes flame-flicker {
+            0%, 100% { transform: scale(1); opacity: 0.8; }
+            50% { transform: scale(1.1); opacity: 1; }
+        }
+
+        @keyframes particle-float {
+            0% {
+                transform: translateY(0) translateX(0);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(-100px) translateX(var(--x-offset));
+                opacity: 0;
+            }
+        }
+
+        @keyframes emergency-blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* 动态灾害环境模拟 */
+        .environment-canvas {
+            position: fixed;
+            width: 100%;
+            height: 100%;
+            background:
+                radial-gradient(circle at 20% 80%, var(--particle-glow) 0%, transparent 30%),
+                repeating-linear-gradient(45deg,
+                    transparent 45%,
+                    rgba(30,136,229,0.1) 50%,
+                    transparent 55%);
+            animation: hazard-pulse 6s infinite;
+            z-index: 0;
+        }
+
+        /* 逃生路径指引系统 */
+        .escape-guidance {
+            position: absolute;
+            width: 150%;
+            height: 40px;
+            background: repeating-linear-gradient(
+                90deg,
+                transparent 0%,
+                transparent 10%,
+                var(--escape-green) 12%,
+                var(--escape-green) 15%,
+                transparent 17%
+            );
+            transform: rotate(-3deg);
+            filter: drop-shadow(0 0 8px var(--escape-green));
+            animation: guidance-flow 15s linear infinite;
+            opacity: 0.4;
+        }
+
+        /* 紧急登录容器 */
+        .auth-container {
+            position: relative;
+            z-index: 1000;
+            background: rgba(13,27,70,0.95);
+            padding: 40px;
+            margin-right: 10%;
+            border-radius: 16px;
+            border: 2px solid;
+            border-image: linear-gradient(45deg, var(--tech-blue), var(--fire-core)) 1;
+            box-shadow: 0 0 40px rgba(255,109,0,0.3);
+            backdrop-filter: blur(8px);
+            width: 400px;
+        }
+
+        .system-header {
+            text-align: center;
+            margin-bottom: 35px;
+        }
+
+        .system-header img {
+            height: 80px;
+            filter: drop-shadow(0 0 15px var(--fire-core));
+        }
+
+        .auth-title {
+            color: var(--fire-core);
+            font-size: 24px;
+            letter-spacing: 2px;
+            margin-top: 15px;
+        }
+
+        /* 紧急输入框 */
+        .auth-input {
+            position: relative;
+            margin: 25px 0;
+        }
+
+        .auth-input input {
+            width: 100%;
+            padding: 16px 50px;
+            background: rgba(255,255,255,0.05);
+            border: 2px solid var(--tech-blue);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 16px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .auth-input input:focus {
+            border-color: var(--fire-core);
+            box-shadow: 0 0 20px rgba(255,109,0,0.4);
+        }
+
+        .input-icon {
+            position: absolute;
+            left: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--fire-core);
+            filter: drop-shadow(0 0 5px var(--fire-core));
+        }
+
+        /* 认证按钮 */
+        .auth-btn {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, var(--fire-core) 0%, #FF4500 100%);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            cursor: pointer;
+            transition: transform 0.3s, box-shadow 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .auth-btn::after {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(
+                45deg,
+                transparent 25%,
+                rgba(255,255,255,0.2) 50%,
+                transparent 75%
+            );
+            animation: btn-glow 3s infinite linear;
+        }
+
+        /* 动态效果 */
+        @keyframes hazard-pulse {
+            0%, 100% { opacity: 0.8; }
+            50% { opacity: 1; }
+        }
+
+        @keyframes guidance-flow {
+            from { left: -50%; }
+            to { left: 100%; }
+        }
+
+        @keyframes btn-glow {
+            from { transform: rotate(0deg) translateX(-50%); }
+            to { transform: rotate(360deg) translateX(-50%); }
+        }
+
+        /* 紧急逃生链接 */
+        .emergency-link {
+            display: block;
+            text-align: center;
+            margin-top: 20px;
+            color: var(--tech-blue);
+            text-decoration: none;
+            position: relative;
+            transition: color 0.3s;
+        }
+
+        .emergency-link:hover {
+            color: var(--escape-green);
+        }
+
+        .emergency-link::after {
+            content: '➤';
+            position: absolute;
+            right: -20px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .emergency-link:hover::after {
+            opacity: 1;
+        }
+
+        /* 错误提示 */
+        .error-alert {
+            color: #ff4d4f;
+            text-align: center;
+            margin-top: 15px;
+            text-shadow: 0 0 10px rgba(255,77,79,0.3);
+        }
+    </style>
+</head>
+
+<body>
+    <!-- 左侧建筑模型 -->
+    <div class="building-scene">
+        <div class="building-container">
+            <div class="building">
+                <div class="emergency-sign">119</div>
+                <div class="roof"></div>
+
+                <!-- 第一层复式 -->
+                <div class="floor">
+                    <div class="windows">
+                        <div class="window"></div>
+                        <div class="window"></div>
+                        <div class="window"></div>
+                    </div>
+                    <div class="balcony"></div>
+                    <div class="fire-effect"></div>
+                </div>
+                <div class="duplex duplex-left">
+                    <div class="windows">
+                        <div class="window"></div>
+                        <div class="window"></div>
+                        <div class="window"></div>
+                        <div class="window"></div>
+                    </div>
+                    <div class="balcony"></div>
+                    <div class="fire-effect"></div>
+                </div>
+
+                <!-- 第二层复式 -->
+                <div class="floor" style="bottom: 80px;">
+                    <div class="windows">
+                        <div class="window"></div>
+                        <div class="window"></div>
+                        <div class="window"></div>
+                    </div>
+                    <div class="balcony"></div>
+                    <div class="fire-effect"></div>
+                </div>
+                <div class="duplex duplex-right" style="bottom: 80px;">
+                    <div class="windows">
+                        <div class="window"></div>
+                        <div class="window"></div>
+                        <div class="window"></div>
+                        <div class="window"></div>
+                    </div>
+                    <div class="balcony"></div>
+                    <div class="fire-effect"></div>
+                </div>
+
+                <!-- 第三层复式 -->
+                <div class="floor" style="bottom: 160px;">
+                    <div class="windows">
+                        <div class="window"></div>
+                        <div class="window"></div>
+                        <div class="window"></div>
+                    </div>
+                    <div class="balcony"></div>
+                    <div class="fire-effect"></div>
+                </div>
+                <div class="duplex duplex-left" style="bottom: 160px;">
+                    <div class="windows">
+                        <div class="window"></div>
+                        <div class="window"></div>
+                        <div class="window"></div>
+                        <div class="window"></div>
+                    </div>
+                    <div class="balcony"></div>
+                    <div class="fire-effect"></div>
+                </div>
+
+                <!-- 第四层复式 -->
+                <div class="floor" style="bottom: 240px;">
+                    <div class="windows">
+                        <div class="window"></div>
+                        <div class="window"></div>
+                        <div class="window"></div>
+                    </div>
+                    <div class="balcony"></div>
+                    <div class="fire-effect"></div>
+                </div>
+                <div class="duplex duplex-right" style="bottom: 240px;">
+                    <div class="windows">
+                        <div class="window"></div>
+                        <div class="window"></div>
+                        <div class="window"></div>
+                        <div class="window"></div>
+                    </div>
+                    <div class="balcony"></div>
+                    <div class="fire-effect"></div>
+                </div>
+
+                <!-- 第五层复式 -->
+                <div class="floor" style="bottom: 320px;">
+                    <div class="windows">
+                        <div class="window"></div>
+                        <div class="window"></div>
+                        <div class="window"></div>
+                    </div>
+                    <div class="balcony"></div>
+                    <div class="fire-effect"></div>
+                </div>
+                <div class="duplex duplex-left" style="bottom: 320px;">
+                    <div class="windows">
+                        <div class="window"></div>
+                        <div class="window"></div>
+                        <div class="window"></div>
+                        <div class="window"></div>
+                    </div>
+                    <div class="balcony"></div>
+                    <div class="fire-effect"></div>
+                </div>
+
+                <div class="particles" id="particles"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 环境模拟层 -->
+    <div class="environment-canvas">
+        <div class="escape-guidance"></div>
+        <div class="escape-guidance" style="top:60%;animation-delay:-5s"></div>
+    </div>
+
+    <!-- 认证模块 -->
+    <div class="auth-container">
+        <div class="system-header">
+            <img src="../static/images/LOGO.png" alt="应急智控系统">
+            <h1 class="auth-title">火场疏导中枢</h1>
+        </div>
+
+        <form method="post" action="{{ url_for('user.login') }}">
+            <div class="auth-input">
+                <i class="fas fa-user-secret input-icon"></i>
+                <input type="text" name="username" placeholder="操作员识别码">
+            </div>
+
+            <div class="auth-input">
+                <i class="fas fa-fingerprint input-icon"></i>
+                <input type="password" name="password" placeholder="安全密钥">
+            </div>
+
+            <button type="submit" class="auth-btn">系统接入</button>
+
+            {% if errmsg %}
+            <div class="error-alert">{{ errmsg }}</div>
+            {% endif %}
+        </form>
+
+        <a href="#" class="emergency-link">
+            <i class="fas fa-exclamation-triangle"></i> 紧急疏散协议
+        </a>
+    </div>
+
+    <script>
+        // 动态路径生成器
+        function createEmergencyPaths() {
+            const canvas = document.querySelector('.environment-canvas');
+            for(let i=0; i<3; i++){
+                const path = document.createElement('div');
+                path.className = 'escape-guidance';
+                path.style.top = `${30 + i*20}%`;
+                path.style.animationDelay = `${-i*3}s`;
+                canvas.appendChild(path);
+            }
+        }
+
+        // 创建火焰效果
+        function createFlames() {
+            const fireEffects = document.querySelectorAll('.fire-effect');
+            fireEffects.forEach(effect => {
+                for(let i = 0; i < 3; i++) {
+                    const flame = document.createElement('div');
+                    flame.className = 'flame';
+                    flame.style.left = (Math.random() * 80 + 10) + '%';
+                    flame.style.animationDelay = (Math.random() * 2) + 's';
+                    effect.appendChild(flame);
+                }
+            });
+        }
+
+        // 创建粒子
+        function createParticles() {
+            const particlesContainer = document.getElementById('particles');
+            for(let i = 0; i < 50; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.top = Math.random() * 100 + '%';
+                particle.style.animationDelay = Math.random() * 2 + 's';
+                particle.style.setProperty('--x-offset', (Math.random() * 100 - 50) + 'px');
+                particlesContainer.appendChild(particle);
+            }
+        }
+
+        // 初始化动态元素
+        document.addEventListener('DOMContentLoaded', () => {
+            createEmergencyPaths();
+            createFlames();
+            createParticles();
+        });
+    </script>
+</body>
+</html>
